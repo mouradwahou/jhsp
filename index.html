@@ -1,0 +1,143 @@
+<!DOCTYPE html><html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SchoolHub</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Cairo',sans-serif;background:linear-gradient(135deg,#89f7fe,#66a6ff);color:#0f1724;}
+header{padding:16px;text-align:center;font-size:28px;font-weight:700;background: rgba(255,255,255,0.3);color:#fff;text-shadow: 1px 1px 5px rgba(0,0,0,0.3);}
+.card{background:#fff;border-radius:16px;padding:20px;margin:16px auto;max-width:1000px;box-shadow:0 8px 25px rgba(0,0,0,0.1);}
+.btn{padding:14px 20px;border:none;border-radius:12px;color:#fff;font-weight:700;cursor:pointer;margin:6px 0;display:flex;align-items:center;gap:12px;font-size:20px;transition:0.3s;width:100%;}
+.btn:hover{opacity:0.85;}
+table{width:100%;border-collapse:collapse;margin-top:10px;}
+th,td{border:1px solid #ddd;padding:8px;text-align:center;}
+th{background:#f4f4f4;}
+.hidden{display:none;}
+.notification{position:fixed;top:16px;right:16px;background:#4ECDC4;color:#fff;padding:12px 20px;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.2);display:none;z-index:9999;}
+input, select{padding:8px;margin:4px 0;width:100%;border-radius:8px;border:1px solid #ccc;}
+img{max-width:100%;border-radius:12px;margin-top:10px;}
+</style>
+</head>
+<body>
+<header>SchoolHub 📚</header>
+<div class="notification" id="notify"></div>
+<main>
+<div id="mainPage" class="card">
+<h2>مرحبًا بك في SchoolHub! نتمنى لك عامًا دراسيًا موفقًا 🎓📚</h2>
+<button id="btnTeacher" class="btn" style="background:#1a535c;">👨‍🏫 الأستاذ</button>
+<button id="btnStudent" class="btn" style="background:#4ECDC4;">🎓 التلميذ</button>
+<p style="text-align:center;color:#fff;margin-top:12px;text-shadow:1px 1px 3px rgba(0,0,0,0.3);">اختر وضعك لتبدأ رحلة التعلم بسهولة!</p>
+</div>
+<div id="teacherContainer" class="hidden"></div>
+<div id="studentContainer" class="hidden"></div>
+<div id="subjectContainer" class="hidden"></div><script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script><script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-storage-compat.js"></script><script>
+const firebaseConfig = {
+  apiKey: "AIzaSyADxy16wsWsJel0-hJiWHOvNX0f-kQ_vfw",
+  authDomain: "wahoum2009.firebaseapp.com",
+  projectId: "wahoum2009",
+  storageBucket: "wahoum2009.firebasestorage.app",
+  messagingSenderId: "901798138717",
+  appId: "1:901798138717:android:a949e68e3f151bcdd98eb4"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const storage = firebase.storage();
+
+const teacherPasswords = {'عربية':'200901','فرنسية':'200902','إنجليزية':'200903','رياضيات':'200904','رياضة':'200905','فيزياء':'200906','علوم':'200907','اجتماعيات':'200908','تربية إسلامية':'200909'};
+const subjectColors = {'عربية':'#FF6B6B','فرنسية':'#4ECDC4','إنجليزية':'#1A535C','رياضيات':'#FFD93D','رياضة':'#FF9F1C','فيزياء':'#6A0572','علوم':'#1982C4','اجتماعيات':'#8AC926','تربية إسلامية':'#FF6F91'};
+const subjectIconsPhone = {'عربية':'📖','فرنسية':'📝','إنجليزية':'📘','رياضيات':'🔢','رياضة':'⚽','فيزياء':'⚛️','علوم':'🔬','اجتماعيات':'🌍','تربية إسلامية':'🕌'};
+
+const mainPage = document.getElementById('mainPage');
+const teacherContainer = document.getElementById('teacherContainer');
+const studentContainer = document.getElementById('studentContainer');
+const subjectContainer = document.getElementById('subjectContainer');
+const notify=document.getElementById('notify');
+
+function showNotification(msg){notify.textContent=msg;notify.style.display='block';setTimeout(()=>{notify.style.display='none';},3000);}
+function createBackButton(container){
+  const btn=document.createElement('button');
+  btn.className='btn'; btn.style.background='#6c757d'; btn.innerHTML='🔙 العودة للرئيسية';
+  btn.addEventListener('click',()=>{container.classList.add('hidden'); mainPage.classList.remove('hidden');});
+  container.prepend(btn);
+}
+
+function uploadImage(file, folder, callback){
+  const ref = storage.ref().child(`${folder}/${Date.now()}_${file.name}`);
+  ref.put(file).then(()=>{ref.getDownloadURL().then(url=>{callback(url);});});
+}
+
+function showTeacherElementForm(sub, type){
+  subjectContainer.innerHTML=''; subjectContainer.classList.remove('hidden'); teacherContainer.classList.add('hidden');
+  createBackButton(subjectContainer);
+  const h2=document.createElement('h2'); h2.textContent=`${sub} - ${type}`; subjectContainer.appendChild(h2);
+  const form=document.createElement('div'); form.className='card';
+  form.innerHTML=`
+    <label>الإسم / النص:</label><input id='name' type='text'/>
+    <label>اليوم:</label><input id='day' type='text'/>
+    <label>رقم الصفحة / الساعة:</label><input id='number' type='text'/>
+    <label>إضافة صورة:</label><input id='image' type='file' accept='image/*'/>
+    <button id='saveBtn' class='btn' style='background:#1982C4;'>💾 حفظ</button>
+  `;
+  subjectContainer.appendChild(form);
+  form.querySelector('#saveBtn').addEventListener('click',()=>{
+    const name=form.querySelector('#name').value;
+    const day=form.querySelector('#day').value;
+    const number=form.querySelector('#number').value;
+    const file=form.querySelector('#image').files[0];
+    if(file){
+      uploadImage(file, sub, url=>{
+        db.collection(sub).add({type,name,day,number,image:url,timestamp:firebase.firestore.FieldValue.serverTimestamp()});
+        showNotification('تم إضافة العنصر مع الصورة ✅');
+      });
+    } else {
+      db.collection(sub).add({type,name,day,number,timestamp:firebase.firestore.FieldValue.serverTimestamp()});
+      showNotification('تم إضافة العنصر ✅');
+    }
+  });
+}
+
+function showSubjectOptions(sub){
+  studentContainer.classList.add('hidden');
+  teacherContainer.classList.add('hidden');
+  subjectContainer.classList.remove('hidden');
+  subjectContainer.innerHTML='';
+  createBackButton(subjectContainer);
+  const h2=document.createElement('h2'); h2.textContent=sub; subjectContainer.appendChild(h2);
+
+  const buttons=['تمارين','دروس','فروض','استعمال الزمن'];
+  buttons.forEach(btnType=>{
+    const btn=document.createElement('button'); btn.className='btn'; btn.style.background=subjectColors[sub]; btn.textContent=btnType;
+    btn.addEventListener('click',()=>{
+      if(btnType==='استعمال الزمن'){
+        subjectContainer.innerHTML=''; createBackButton(subjectContainer);
+        const h3=document.createElement('h3'); h3.textContent='استعمال الزمن'; subjectContainer.appendChild(h3);
+
+        if(teacherContainer.classList.contains('hidden')===false){
+          // للأستاذ: رفع الصورة فقط
+          const input=document.createElement('input'); input.type='file'; input.accept='image/*'; subjectContainer.appendChild(input);
+          const save=document.createElement('button'); save.className='btn'; save.style.background='#1982C4'; save.textContent='💾 حفظ';
+          subjectContainer.appendChild(save);
+          save.addEventListener('click',()=>{
+            if(input.files[0]){
+              uploadImage(input.files[0], `${sub}_timetable`, url=>{
+                db.collection(`${sub}_timetable`).add({image:url,timestamp:firebase.firestore.FieldValue.serverTimestamp()});
+                showNotification('تم حفظ صورة استعمال الزمن ✅');
+              });
+            }
+          });
+        } else {
+          // للطلاب: عرض الصورة مباشرة
+          const timetableContainer = document.createElement('div');
+          subjectContainer.appendChild(timetableContainer);
+          db.collection(`${sub}_timetable`).orderBy('timestamp','desc').onSnapshot(snapshot => {
+            timetableContainer.innerHTML='';
+            snapshot.forEach(doc => {
+              const img = document.createElement('img');
+              img.src = doc.data().image;
+              timetableContainer.appendChild(img);
+            });
+          });
+        }
+      } else {
+        // تمارين، دروس، فروض
